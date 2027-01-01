@@ -1,13 +1,17 @@
-/target
-/tmp
-.idea
-.env
+# Editor directories and files
+.vscode/
+.idea/
+
+# Data and virtual environments
+tmp/
+data/
+
+# Builds and packages
+target/
+.venv/
+
+# Tests and cache artifacts
 coverage/
-
-CLAUDE.md
-
-# Benchmark datasets — downloaded and generated, never hand-authored.
-# Results live under target/benchmarks/, already covered by /target.
-/data
-/.venv
+.mypy_cache/
+.ruff_cache/
 __pycache__/

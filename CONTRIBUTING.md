@@ -1,81 +1,70 @@
 # Contributing
 
-## Commit Messages
+## Branches, commits and pull requests
 
-This project uses **Conventional Commits** to automate versioning and changelog generation.
+One vocabulary covers all three. Pull requests are squash-merged, and the title should become the commit subject.
 
-### Format
-
-```
-<type>: <description>
-
-[optional body]
+```text
+Branch    <type>/<kebab-slug>              feat/content-search-tool
+Commit    <type>[(scope)][!]: <subject>    feat: server tracked revisions
+PR title  the same grammar as the commit
 ```
 
-### Types
+The subject starts with a lowercase letter. CI checks the title of every pull request (`pr-title.yml`) and every commit
+that reaches `main` (`commitlint.yml`). The branch name is not checked.
 
-| Type | When to use | Version bump |
-|------|-------------|--------------|
-| `fix` | Bug fixes | 0.1.0 → 0.1.1 (patch) |
-| `feat` | New features | 0.1.0 → 0.2.0 (minor) |
-| `feat!` | Breaking changes | 0.1.0 → 1.0.0 (major) |
-| `docs` | Documentation only | No release |
-| `chore` | Maintenance (deps, CI) | No release |
-| `refactor` | Code changes without fixing bugs or adding features | No release |
-| `test` | Adding or fixing tests | No release |
+Take the first type that matches:
 
-### Examples
+| Type | Use when | Release |
+|---|---|---|
+| `feat` | a user of the binary or the crate gains a capability | minor |
+| `fix` | it was already meant to behave that way | patch |
+| `docs` | documentation only | none |
+| `test` | tests only | none |
+| `ci` | workflows and release configuration | none |
+| `perf` | measurably faster, same behaviour | patch |
+| `refactor` | same behaviour, different structure | none |
+| `chore` | none of the above | none |
 
-```bash
-# Bug fix (patch release)
-git commit -m "fix: handle empty file paths"
+`!` before the colon marks a breaking change and releases a **major** version. At 0.x that means 1.0.0, so agree on it
+before merging. Use `!` rather than a `BREAKING CHANGE:` footer.
 
-# New feature (minor release)
-git commit -m "feat: add HTTP transport support"
+On a pull request with a single commit, GitHub proposes that commit's subject instead of the title (issue #59). Check
+the subject in the merge dialog: a wrong type there means no release, and nothing reports it.
 
-# Breaking change (major release)
-git commit -m "feat!: rename TarnBuilder to Builder"
+## Before opening a pull request
 
-# With detailed description
-git commit -m "feat: add file watching
+- `make ci` exits 0. It needs a stable Rust toolchain with `rustfmt` and `clippy`. CI runs the same checks and repeats
+  the tests and the release build on Linux, macOS and Windows.
+- After a change to `scripts/bench`, the Python checks in `AGENTS.md` § *Commands* pass. CI does not run them.
+- After a change to tokenizing, scoring or filtering, compare `make bench` before and after, and put both results in
+  the pull request.
+- The documents the change made stale are updated in the same pull request.
 
-Watches for changes in tracked directories and
-automatically updates the index.
+## Releasing
 
-Closes #123"
+Releases are automated. Do not edit the version or create a tag.
 
-# Non-release commits
-git commit -m "docs: update installation instructions"
-git commit -m "chore: update dependencies"
-git commit -m "test: add integration tests for MCP"
-```
+1. Each push to `main` makes release-please open or update a release pull request with the next version and the
+   changelog.
+2. Merging that pull request tags the version and creates the GitHub release.
+3. `release.yml` builds the binaries for macOS, Linux and Windows and attaches them with their checksums.
 
-## Release Process
+If the binaries are missing from a release, run the *Release* workflow by hand and give it the tag.
 
-Releases are fully automated:
+## Keeping the documents current
 
-1. **Write code** and commit using conventional commits
-2. **Push to main** — release-please analyzes your commits
-3. **Release PR appears** — it shows the new version and changelog
-4. **Merge the PR** — this triggers:
-   - Version bump in `Cargo.toml`
-   - Git tag creation (e.g., `v0.2.0`)
-   - GitHub Release with binaries for macOS, Linux, Windows
-   - Auto-generated changelog
+Each fact lives in one document. Update it in the pull request that made it stale.
 
-You don't need to manually edit versions or create tags.
+| The change | Update |
+|---|---|
+| a make target, a development tool | `AGENTS.md` § *Commands* |
+| installation, a supported platform, how the server is started | `README.md` |
+| a module, a boundary, an invariant, a cross-cutting concern | `ARCHITECTURE.md` |
+| a rule only agents need, a decision opened or settled | `AGENTS.md` |
+| a development rule: commits, checks, releases, this table | `CONTRIBUTING.md` |
+| a benchmark stage, dataset, setting or metric | `scripts/bench/README.md` |
+| `CLAUDE.md` | never: it holds only the import of `AGENTS.md` |
 
-## Development
-
-```bash
-# Run tests
-cargo test
-
-# Check formatting
-cargo fmt --check
-
-# Run linter
-cargo clippy
-```
-
-CI runs these checks on every pull request.
+A known defect is an issue labelled `tech-debt`, not a paragraph. Read `ARCHITECTURE.md` against the code twice a year,
+because it drifts without any single change being to blame.

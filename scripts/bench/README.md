@@ -1,13 +1,101 @@
 # Retrieval evaluation
 
 How Tarn's retrieval quality is measured: which datasets, by what method, and what each number means.
-Commands live in the [root README](../../README.md#benchmarks).
 
 Scope is **retrieval only**. No answer generation, no LLM judge. An answer's quality is a product of
 retrieval *and* the answering model, so with generation in the loop a ranking regression and a prompt
 change are indistinguishable in the score — and there is no canonical answering model to standardise
 on, which would make results incomparable across runs anyway. See
 [Extending to full RAG](#extending-to-full-rag-evaluation) for the deferred stage.
+
+## Running it
+
+Requires [uv](https://docs.astral.sh/uv/). `make bench` downloads a corpus, converts it into a vault, builds the release
+binary, queries it over MCP/stdio and scores the hits.
+
+```bash
+make bench                      # Full run on scifact: download, index, search, score, report
+make bench cmd=list             # The ten-dataset catalogue with tiers and sizes
+```
+
+### Choosing datasets
+
+`dataset` takes one name, several, or `all`.
+
+```bash
+make bench dataset=nfcorpus                      # One corpus
+make bench dataset="scifact nfcorpus arguana"    # Several
+make bench dataset=all                           # The whole catalogue
+```
+
+`make bench cmd=list` prints the catalogue with sizes. `dataset=all` will not complete today, because cold
+indexing is O(N²) in vault size; [Datasets](#datasets) says which corpora finish.
+
+A multi-dataset run does the whole pipeline per dataset rather than each stage across all of them, so an
+interrupted batch still leaves complete, scored results for what it finished. One dataset failing does not
+abort the rest — the failures are collected, reported at the end, and the exit code is non-zero.
+
+### Configuration
+
+These are the knobs that change what search returns. Runs are grouped by exactly this set, so changing one
+and re-running produces a side-by-side comparison in the version report rather than overwriting the previous
+number.
+
+| Variable | Default | What it does |
+|---|---|---|
+| `FEATURES` | `stemming` | Cargo features the release binary is built with. Keep `stemming` in the list: the crate does not compile without it. |
+| `TOP_K` | `100` | Sections requested per query. Tarn's own default is 20, which is too shallow to fill a k=100 cutoff. Caps sections *before* they are grouped into notes. |
+| `TOKEN_LIMIT` | *(unset)* | Cumulative token budget over the returned sections, applied after `TOP_K`. Unset means no budget. Set it to measure what a context budget costs in recall. |
+| `SCORE_THRESHOLD` | `0.0` | Minimum fused score. Measured on the reciprocal-rank scale, which caps near `0.0328` — despite the tool describing it as 0.0–1.0. Anything higher returns nothing. |
+| `COLD` | *(unset)* | Non-empty rebuilds the index from scratch instead of reusing persisted state. Off by default because rebuilding costs minutes and the ranking metrics are identical either way. |
+
+```bash
+make bench TOP_K=20                      # What Tarn's own default costs in recall
+make bench TOKEN_LIMIT=4000              # What a context budget costs
+make bench COLD=1                        # Rebuild the index from scratch
+```
+
+Each of those lands as a new row in the version report's comparison table, best nDCG@10 first.
+
+`FEATURES` is passed to `cargo build`, so a full `make bench` run measures what it claims. The `cmd=search`
+stage does not rebuild, so there `FEATURES` only labels the manifest — build first if you change it.
+
+Results land in `target/benchmarks/`:
+
+```text
+report.md                        # entry point: most recent run per dataset, a row per version
+<version>/
+  report.md                      # one version in full: configurations compared, history, detail
+  runs/<run-id>/                 # raw artifacts, with a manifest pinning build, features, corpus
+  state/<features>/<dataset>/    # the index tarn persisted, keyed so builds cannot share one
+```
+
+Version is the top-level partition: everything a build produced sits together, with its report at the top.
+Within a version, runs are grouped by configuration, so `TOP_K=20` against `TOP_K=100` is a table rather than
+an archaeology exercise. Index state is keyed by version and features too, so two builds can never share one
+index — Tarn records nothing about what built an index, so a shared directory would silently reuse a stale
+one. Datasets are downloaded into `data/`. Both trees are gitignored.
+
+### Individual stages
+
+For iterating without re-running the pipeline. Each honours `dataset` and the configuration variables above.
+
+```bash
+make bench cmd=setup            # Install the Python dependencies (uv) only
+make bench cmd=download         # Fetch the corpus
+make bench cmd=adapt            # Build the vault and eval manifest
+make bench cmd=search           # Query the binary
+make bench cmd=score            # nDCG, Recall, Precision, MRR, MAP
+make bench cmd=ragas            # Text-level cross-check
+make bench cmd=report           # Rebuild report.md from existing runs
+make bench cmd=clean            # Remove data/ and target/benchmarks/
+```
+
+`download` and `adapt` skip a dataset they have already prepared, so repeating a run costs nothing
+for the corpus. To rebuild one dataset, delete `data/vault/<name>` or `data/eval/<name>`.
+
+`make clean` runs `cargo clean` and so removes benchmark history along
+with `target/` — use `make bench cmd=clean` when you mean the bench.
 
 ## Datasets
 
@@ -86,7 +174,7 @@ Both are gitignored.
 | `run_search.py` | the vault, via the **binary** | `runs/<run-id>/{manifest.json, run.jsonl}` |
 | `evaluate.py` | `run.jsonl` + qrels | `runs/<run-id>/metrics.json` |
 | `evaluate_ragas.py` | `run.jsonl` + retrieved text | `runs/<run-id>/ragas_metrics.json` |
-| `report.py` | every run | `report.md` + `reports/<version>.md` |
+| `report.py` | every run | `report.md` + `<version>/report.md` |
 
 `mcp_client.py` (a minimal MCP stdio client), `paths.py` and `provenance.py` are shared, not stages.
 
@@ -169,8 +257,8 @@ only meaningful next to the build that produced it.
 
 Within a version, runs are grouped by **configuration**: the cargo features and the search parameters
 (`limit`, `token_limit`, `score_threshold`, `rendered`) — the things that change what comes back.
-Holding the version fixed and varying one of them is how a tuning question gets answered. Does
-stemming earn its keep? Does a larger `limit` buy recall, and at what latency? What does a token
+Holding the version fixed and varying one of them is how a tuning question gets answered. Does a
+larger `limit` buy recall, and at what latency? What does a token
 budget cost in nDCG? Each dataset gets a table with one row per configuration, best nDCG@10 first,
 and the history table records which configuration produced each run.
 

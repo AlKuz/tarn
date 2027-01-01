@@ -124,7 +124,7 @@ lint:
 	@case "$(cmd)" in \
 		fix) \
 			printf "$(BLUE)→ Auto-fixing...$(NC)\n"; \
-			$(CARGO) clippy --fix --allow-dirty; \
+			$(CARGO) clippy --all-targets --fix --allow-dirty; \
 			$(CARGO) fmt;; \
 		fmt) \
 			printf "$(BLUE)→ Formatting code...$(NC)\n"; \
@@ -132,7 +132,7 @@ lint:
 		""|check) \
 			printf "$(BLUE)→ Running linters...$(NC)\n"; \
 			$(CARGO) fmt -- --check; \
-			$(CARGO) clippy -- -D warnings;; \
+			$(CARGO) clippy --all-targets -- -D warnings;; \
 		*) \
 			printf "$(RED)✗ Unknown cmd '$(cmd)'$(NC)\n"; \
 			printf "Commands: check (default), fix, fmt\n"; \
@@ -249,12 +249,12 @@ ci:
 		quick) \
 			printf "$(BLUE)→ Running quick CI...$(NC)\n"; \
 			$(CARGO) check; \
-			$(CARGO) clippy -- -D warnings; \
+			$(CARGO) clippy --all-targets -- -D warnings; \
 			$(CARGO) test;; \
 		""|full) \
 			printf "$(BLUE)→ Running full CI pipeline...$(NC)\n"; \
 			$(CARGO) fmt -- --check; \
-			$(CARGO) clippy -- -D warnings; \
+			$(CARGO) clippy --all-targets -- -D warnings; \
 			$(CARGO) test; \
 			$(CARGO) build --release;; \
 		*) \

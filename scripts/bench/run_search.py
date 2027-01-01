@@ -2,11 +2,12 @@
 Spawn tarn-mcp over a dataset's vault, run every eval query through the search
 tool, and write the raw results to a fresh run directory for the scoring stages.
 
-Writes target/benchmarks/runs/<run-id>/{manifest.json, run.jsonl}.
+Writes target/benchmarks/<version>/runs/<run-id>/{manifest.json, run.jsonl}.
 
 There is no settle-time sleep here, and there should not be one. tarn attaches
 the stdio transport only after start_sync's synchronous review pass completes
-(ADR-0011), so a successful `initialize` response *is* the index-ready signal.
+(ARCHITECTURE.md, Invariants), so a successful `initialize` response *is* the
+index-ready signal.
 The handshake is timed instead of slept through -- that timing is the
 cold-index measurement.
 

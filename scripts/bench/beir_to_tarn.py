@@ -125,10 +125,10 @@ def main() -> None:
                 f'---\nsource_dataset: {args.dataset}\nnative_id: "{doc_id}"\n---\n\n'
             )
             # The H1 is load-bearing, not cosmetic: tarn indexes sections, which
-            # are delimited by headings (ADR-0005). A document with an empty
-            # title would otherwise produce a note with no heading. Falling back
-            # to the doc id guarantees every note has exactly one section, so
-            # chunk == document holds by construction.
+            # are delimited by headings (ARCHITECTURE.md, Invariants). A document
+            # with an empty title would otherwise produce a note with no heading.
+            # Falling back to the doc id guarantees every note has exactly one
+            # section, so chunk == document holds by construction.
             heading = f"# {title or doc_id}\n\n"
             (vault / filename).write_text(frontmatter + heading + body + "\n")
 
