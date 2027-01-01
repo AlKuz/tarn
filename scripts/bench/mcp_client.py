@@ -91,8 +91,8 @@ class McpStdioClient:
 
         This call is also the index-ready signal. tarn attaches the stdio
         transport only after start_sync has finished its synchronous review pass
-        (ADR-0011), so this response cannot arrive before the index reflects the
-        vault. On a cold vault that means it blocks for the whole index build.
+        (ARCHITECTURE.md, Invariants), so this response cannot arrive before the
+        index reflects the vault. On a cold vault that means it blocks for the whole index build.
         """
         result = self.request(
             "initialize",

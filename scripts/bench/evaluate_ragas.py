@@ -6,8 +6,8 @@ strings with rapidfuzz distance at a 0.5 similarity threshold -- no API key, no
 model call, no network.
 
 Why this exists alongside evaluate.py. tarn indexes sections, not notes
-(ADR-0005), so a hit is a section that gets mapped back to its parent note's
-doc id for qrel scoring. If tarn returns the right note but the wrong or a
+(ARCHITECTURE.md, Invariants), so a hit is a section that gets mapped back to
+its parent note's doc id for qrel scoring. If tarn returns the right note but the wrong or a
 truncated section of it, evaluate.py records a perfect hit, because the doc id
 matches. That failure is invisible to doc-id scoring by construction. This
 stage sees it.
