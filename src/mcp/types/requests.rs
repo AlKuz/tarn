@@ -1,6 +1,7 @@
 //! MCP request types.
 
 use std::fmt;
+use std::str::FromStr;
 use std::sync::LazyLock;
 
 use regex::Regex;
@@ -128,6 +129,14 @@ impl SearchQuery {
             tags,
             folders,
         })
+    }
+}
+
+impl FromStr for SearchQuery {
+    type Err = SearchQueryError;
+
+    fn from_str(raw: &str) -> Result<Self, Self::Err> {
+        Self::parse(raw)
     }
 }
 
